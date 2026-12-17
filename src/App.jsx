@@ -2,8 +2,10 @@ import React, { useEffect, useMemo, useState } from "react";
 import {
   BookOpen, CalendarDays, ChartNoAxesCombined, Check, CheckCircle2, ChevronRight,
   Circle, Clock3, Flame, GraduationCap, LayoutDashboard, ListTodo, Menu, Plus,
-  Sparkles, Target, Timer, Trash2, Trophy, X, Brain, Coffee, RotateCcw
+  Sparkles, Target, Timer, Trash2, Trophy, X, Brain, Coffee, RotateCcw, Moon, Sun, Compass
 } from "lucide-react";
+import LearningPathsPage from "./LearningPaths.jsx";
+import PageAtmosphere from "./PageAtmosphere.jsx";
 
 const starterTasks = [];
 
@@ -31,7 +33,10 @@ function load(key, fallback) {
 }
 
 function App() {
-  const [active, setActive] = useState("Overview");
+  const [active, setActive] = useState(() =>
+    window.location.pathname.startsWith("/learning-paths") ? "Learning Paths" : "Overview"
+  );
+  const [theme, setTheme] = useState(() => load("ss-theme", "light"));
   const [tasks, setTasks] = useState(() =>
   load("ss-tasks", starterTasks).filter(
     (task) => ![1, 2, 3].includes(task.id)
@@ -70,6 +75,14 @@ const [flashcardRevealed, setFlashcardRevealed] = useState(false);
   const [plannerExam, setPlannerExam] = useState("");
   const [plannerSubjects, setPlannerSubjects] = useState("Web Development, DSA, DBMS");
   const [generatedPlan, setGeneratedPlan] = useState([]);
+  useEffect(() => {
+    const syncActivePage = () => {
+      setActive(window.location.pathname.startsWith("/learning-paths") ? "Learning Paths" : "Overview");
+    };
+    window.addEventListener("popstate", syncActivePage);
+    return () => window.removeEventListener("popstate", syncActivePage);
+  }, []);
+
   const generateAIQuiz = async () => {
     if (!quizTopic.trim()) {
       setQuizError("Please enter a topic first.");
@@ -110,6 +123,10 @@ const [flashcardRevealed, setFlashcardRevealed] = useState(false);
   };
 
   useEffect(() => localStorage.setItem("ss-tasks", JSON.stringify(tasks)), [tasks]);
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem("ss-theme", JSON.stringify(theme));
+  }, [theme]);
   useEffect(() => localStorage.setItem("ss-subjects", JSON.stringify(subjects)), [subjects]);
   useEffect(() => localStorage.setItem("ss-exam-date", JSON.stringify(examDate)), [examDate]);
   useEffect(() => localStorage.setItem("ss-goal", JSON.stringify(dailyGoal)), [dailyGoal]);
@@ -148,6 +165,7 @@ const [flashcardRevealed, setFlashcardRevealed] = useState(false);
 
   const navItems = [
     { name: "Overview", icon: LayoutDashboard },
+    { name: "Learning Paths", icon: Compass },
     { name: "Study Planner", icon: CalendarDays },
     { name: "My Tasks", icon: ListTodo },
     { name: "Quiz Practice", icon: Brain },
@@ -236,6 +254,15 @@ const [flashcardRevealed, setFlashcardRevealed] = useState(false);
 
   const timeLabel = `${String(Math.floor(secondsLeft / 60)).padStart(2, "0")}:${String(secondsLeft % 60).padStart(2, "0")}`;
   const currentQuizQuestions = aiQuestions.length > 0 ? aiQuestions : quizQuestions;
+  const sceneByPage = {
+    Overview: "universe",
+    "Study Planner": "planner",
+    "My Tasks": "workflow",
+    "Quiz Practice": "robot",
+    Flashcards: "robot",
+    "Focus Room": "focus",
+    "Learning Paths": "learning",
+  };
 
   return (
     <div className="app-shell">
@@ -248,7 +275,18 @@ const [flashcardRevealed, setFlashcardRevealed] = useState(false);
         <div className="nav-label">MENU</div>
         <nav className="side-nav">
           {navItems.map(({ name, icon: Icon }) => (
-            <button key={name} className={`nav-item ${active === name ? "active" : ""}`} onClick={() => { setActive(name); setMobileNav(false); }}>
+            <button key={name} className={`nav-item ${active === name ? "active" : ""}`} onClick={() => {
+              setActive(name);
+              setMobileNav(false);
+              if (name === "Learning Paths" && window.location.pathname.startsWith("/learning-paths/")) {
+                window.history.replaceState({ studySaathiRoute: "catalog" }, "", "/learning-paths");
+                window.dispatchEvent(new PopStateEvent("popstate"));
+              } else if (name === "Learning Paths" && window.location.pathname !== "/learning-paths") {
+                window.history.pushState({ studySaathiRoute: "catalog" }, "", "/learning-paths");
+              } else if (name !== "Learning Paths" && window.location.pathname.startsWith("/learning-paths")) {
+                window.history.replaceState(null, "", "/");
+              }
+            }}>
               <Icon size={19}/><span>{name}</span>{active === name && <span className="nav-dot"/>}
             </button>
           ))}
@@ -271,10 +309,11 @@ const [flashcardRevealed, setFlashcardRevealed] = useState(false);
         <header className="topbar">
           <button className="icon-button menu-toggle" onClick={() => setMobileNav(true)} aria-label="Open menu"><Menu size={21}/></button>
           <div className="breadcrumb"><span>Workspace</span><ChevronRight size={15}/><strong>{active}</strong></div>
-          <div className="topbar-right"><div className="date-chip"><CalendarDays size={16}/>{new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</div><div className="avatar avatar-small">S</div></div>
+          <div className="topbar-right"><button type="button" className="icon-button theme-toggle" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`} aria-pressed={theme === "dark"} title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}>{theme === "dark" ? <Sun size={19}/> : <Moon size={19}/>}</button><div className="date-chip"><CalendarDays size={16}/>{new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</div><div className="avatar avatar-small">S</div></div>
         </header>
 
-        <div className="page-content">
+        <div className={`page-content page-scene-${sceneByPage[active] || "universe"}`}>
+          <PageAtmosphere scene={sceneByPage[active] || "universe"}/>
           {active === "Overview" && (
             <>
               <section className="welcome-row">
@@ -287,6 +326,12 @@ const [flashcardRevealed, setFlashcardRevealed] = useState(false);
                 <StatCard icon={Clock3} label="Planned study time" value={`${Math.floor(totalMinutes / 60)}h ${totalMinutes % 60}m`} detail="Time remaining in open tasks" tone="lilac"/>
                 <StatCard icon={Flame} label="Daily study goal" value={`${Math.min(completed, dailyGoal)}/${dailyGoal}`} detail="Tasks toward your daily goal" tone="peach" progress={Math.min(100, Math.round(completed / Math.max(1, dailyGoal) * 100))}/>
                 <StatCard icon={Target} label="Next exam" value={daysUntilExam === null ? "Not set" : daysUntilExam < 0 ? "Past date" : `${daysUntilExam} days`} detail={examDate ? new Date(examDate + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "Add a date in Study Planner"} tone="blue"/>
+              </section>
+
+              <section className="overview-learning-cta">
+                <div className="overview-learning-icon"><Compass size={21}/></div>
+                <div className="overview-learning-copy"><span>CAREER-READY LEARNING</span><strong>Find your next step in technology or AI.</strong><p>Compare career roadmaps and build skills with structured topics and practical projects.</p></div>
+                <button type="button" className="overview-learning-button" onClick={() => setActive("Learning Paths")}>Explore career paths <ChevronRight size={17}/></button>
               </section>
 
               <section className="content-grid">
@@ -332,6 +377,8 @@ const [flashcardRevealed, setFlashcardRevealed] = useState(false);
               <div className="panel planner-note"><Sparkles size={20}/><div><strong>Make the plan realistic</strong><p>Include breaks, start with your hardest subject when you have the most energy, and adjust the plan based on your progress.</p></div></div>
             </section>
           )}
+
+          {active === "Learning Paths" && <LearningPathsPage />}
 
           {active === "My Tasks" && (
             <section className="subpage">
